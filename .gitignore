@@ -1,0 +1,35 @@
+# OS & Python
+.DS_Store
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Secrets & credentials
+.env
+.env.*
+!.env.example
+**/client_secret*.json
+**/token*.json
+
+# YouTube Uploader local state & tokens
+youtube-uploader/venv/
+youtube-uploader/storage/*
+!youtube-uploader/storage/.gitkeep
+
+# Dashboard build & deps
+dashboard/node_modules/
+dashboard/dist/
+
+# Local studio data, browser sessions & heavy media
+data/nodriver-profile/
+data/channels.json
+data/videos.json
+data/upload_queue.json
+videos/*
+!videos/.gitkeep
+work/
+temp/
+downloads/
+*.zip

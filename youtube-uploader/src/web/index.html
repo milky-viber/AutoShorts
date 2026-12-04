@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>YouTube Studio Hub | Мультиаккаунтная загрузка</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            canvas: '#09090b',
+            surface: '#121215',
+            'surface-subtle': '#18181b',
+            border: '#27272a',
+            'border-subtle': '#202023',
+            muted: '#71717a',
+            primary: '#fafafa',
+            accent: '#e11d48',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #09090b;
+      color: #fafafa;
+      font-family: 'Inter', sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .text-balance {
+      text-wrap: balance;
+    }
+    .btn-scale {
+      transition: transform 0.12s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s ease, border-color 0.15s ease;
+    }
+    .btn-scale:active {
+      transform: scale(0.96);
+    }
+    input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.8);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-neutral-800 selection:text-white">
+
+  <!-- Header -->
+  <header class="border-b border-border/80 bg-surface/80 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-red-600/10 border border-red-500/20 flex items-center justify-center text-red-500">
+          <i data-lucide="play-square" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-sm font-semibold tracking-tight text-white">YouTube Studio Hub</h1>
+          <p class="text-xs text-muted">Мультиаккаунтная выгрузка и REST API</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <a href="/docs" target="_blank" title="Интерактивная документация Swagger UI" class="btn-scale inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-neutral-300 hover:text-white hover:bg-neutral-800 transition-colors border border-border">
+          <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+          <span>REST API</span>
+        </a>
+        <div id="statusBadge" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-950/30 text-amber-400 border-amber-800/40">
+          <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+          <span>Требуется client_secret.json</span>
+        </div>
+        <a href="/api/auth/login" id="addAccountTopBtn" class="btn-scale inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-white text-black hover:bg-neutral-200 transition-colors">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          <span>Подключить канал</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Notification Banner -->
+  <div id="bannerContainer" class="max-w-6xl mx-auto px-6 pt-4 hidden"></div>
+
+  <!-- Hidden input for thumbnail re-upload -->
+  <input type="file" id="reuploadThumbnailInput" accept="image/jpeg,image/png" class="hidden" />
+
+  <!-- Main Container -->
+  <main class="max-w-6xl mx-auto px-6 py-8 flex-1 w-full space-y-8">
+
+    <!-- Channels Section -->
+    <section class="space-y-4">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-semibold tracking-tight text-white text-balance">Подключенные YouTube каналы</h2>
+          <p class="text-xs text-muted">Каналы, доступные для параллельной выгрузки</p>
+        </div>
+        <span id="accountCountLabel" class="text-xs tabular-nums text-muted bg-surface-subtle px-2.5 py-1 rounded-md border border-border">0 каналов</span>
+      </div>
+
+      <div id="accountsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <!-- Dynamic account cards -->
+      </div>
+    </section>
+
+    <!-- Upload Section -->
+    <section class="border border-border rounded-xl bg-surface p-6 shadow-sm space-y-6">
+      <div class="border-b border-border/60 pb-4">
+        <div class="flex items-center gap-2 text-white">
+          <i data-lucide="upload-cloud" class="w-5 h-5 text-neutral-300"></i>
+          <h2 class="text-base font-semibold tracking-tight">Выгрузка видео</h2>
+        </div>
+        <p class="text-xs text-muted mt-1">
+          Поддерживается <strong>одновременная публикация на несколько каналов сразу</strong>, отложенный выпуск и гарантированное закрепление превью.
+        </p>
+      </div>
+
+      <form id="uploadForm" class="space-y-6">
+        
+        <!-- Multi-Channel Selector -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <label class="text-xs font-medium text-neutral-300">Целевые каналы для выгрузки</label>
+              <span id="selectedChannelsBadge" class="text-[11px] text-muted tabular-nums bg-surface-subtle px-2 py-0.5 rounded border border-border">Выбрано: 0</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="selectAllChannelsBtn" class="btn-scale text-[11px] font-medium text-neutral-400 hover:text-white px-2 py-0.5 rounded hover:bg-neutral-800 transition-colors">
+                Выбрать все
+              </button>
+              <span class="text-muted text-xs">/</span>
+              <button type="button" id="deselectAllChannelsBtn" class="btn-scale text-[11px] font-medium text-neutral-400 hover:text-white px-2 py-0.5 rounded hover:bg-neutral-800 transition-colors">
+                Снять выбор
+              </button>
+            </div>
+          </div>
+
+          <div id="channelSelectorGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            <!-- Dynamic channel selection cards with checkboxes -->
+          </div>
+        </div>
+
+        <!-- Video Drag & Drop Zone -->
+        <div>
+          <label class="block text-xs font-medium text-neutral-300 mb-1.5">Видеофайл</label>
+          <div id="dropZone" class="border border-dashed border-border hover:border-neutral-500 rounded-xl p-6 bg-surface-subtle/50 text-center cursor-pointer transition-colors">
+            <input type="file" id="videoFileInput" name="video_file" accept="video/*" class="hidden" required />
+            <div id="dropZonePrompt" class="space-y-2">
+              <div class="w-10 h-10 mx-auto rounded-full bg-surface-subtle border border-border flex items-center justify-center text-muted">
+                <i data-lucide="film" class="w-5 h-5"></i>
+              </div>
+              <div class="text-xs">
+                <span class="font-medium text-white">Нажмите для выбора файла</span>
+                <span class="text-muted"> или перетащите его сюда</span>
+              </div>
+              <p class="text-[11px] text-muted">MP4, MOV, AVI, MKV, WebM</p>
+            </div>
+            <div id="selectedFileInfo" class="hidden items-center justify-between p-3 bg-surface rounded-lg border border-border">
+              <div class="flex items-center gap-3 truncate">
+                <div class="w-8 h-8 rounded bg-neutral-800 border border-border flex items-center justify-center text-white shrink-0">
+                  <i data-lucide="check" class="w-4 h-4 text-emerald-400"></i>
+                </div>
+                <div class="text-left truncate">
+                  <div id="selectedFileName" class="text-xs font-medium text-white truncate">filename.mp4</div>
+                  <div id="selectedFileSize" class="text-[11px] text-muted tabular-nums">0 MB</div>
+                </div>
+              </div>
+              <button type="button" id="clearFileBtn" class="p-1.5 rounded text-muted hover:text-white hover:bg-neutral-800 transition-colors">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Metadata Form Fields -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Title -->
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-neutral-300 mb-1.5">Название видео</label>
+            <input type="text" id="videoTitle" name="title" required placeholder="Введите название видео..." class="w-full bg-surface-subtle border border-border rounded-lg px-3.5 py-2 text-xs text-white placeholder-muted focus:outline-none focus:ring-1 focus:ring-neutral-400" />
+          </div>
+
+          <!-- Description -->
+          <div class="md:col-span-2">
+            <label class="block text-xs font-medium text-neutral-300 mb-1.5">Описание</label>
+            <textarea id="videoDescription" name="description" rows="3" placeholder="Описание ролика, ссылки, таймкоды..." class="w-full bg-surface-subtle border border-border rounded-lg px-3.5 py-2 text-xs text-white placeholder-muted focus:outline-none focus:ring-1 focus:ring-neutral-400"></textarea>
+          </div>
+
+          <!-- Tags -->
+          <div>
+            <label class="block text-xs font-medium text-neutral-300 mb-1.5">Теги (через запятую)</label>
+            <input type="text" id="videoTags" name="tags" placeholder="gaming, gameplay, walkthrough, letsplay" class="w-full bg-surface-subtle border border-border rounded-lg px-3.5 py-2 text-xs text-white placeholder-muted focus:outline-none focus:ring-1 focus:ring-neutral-400" />
+          </div>
+
+          <!-- Category (Gaming by default) -->
+          <div>
+            <label class="block text-xs font-medium text-neutral-300 mb-1.5">Категория</label>
+            <div class="relative">
+              <select id="categorySelect" name="category_id" class="w-full bg-surface-subtle border border-border rounded-lg px-3.5 py-2 text-xs text-white appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-neutral-400">
+                <option value="20" selected>Gaming (Игры)</option>
+                <option value="22">People & Blogs (Люди и блоги)</option>
+                <option value="24">Entertainment (Развлечения)</option>
+                <option value="28">Science & Technology (Наука и технологии)</option>
+                <option value="27">Education (Образование)</option>
+                <option value="23">Comedy (Юмор)</option>
+                <option value="1">Film & Animation (Фильмы и анимация)</option>
+                <option value="10">Music (Музыка)</option>
+                <option value="17">Sports (Спорт)</option>
+                <option value="2">Autos & Vehicles (Авто и транспорт)</option>
+                <option value="19">Travel & Events (Путешествия)</option>
+                <option value="25">News & Politics (Новости и политика)</option>
+                <option value="26">Howto & Style (Хобби и стиль)</option>
+              </select>
+              <div class="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
+                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Privacy Status -->
+          <div id="privacyContainer">
+            <label class="block text-xs font-medium text-neutral-300 mb-1.5">Статус доступа</label>
+            <div class="relative">
+              <select id="privacySelect" name="privacy_status" class="w-full bg-surface-subtle border border-border rounded-lg px-3.5 py-2 text-xs text-white appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-neutral-400">
+                <option value="private">Ограниченный доступ (Private)</option>
+                <option value="unlisted">Доступ по ссылке (Unlisted)</option>
+                <option value="public">Открытый доступ (Public)</option>
+              </select>
+              <div class="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-muted">
+                <i data-lucide="chevron-down" class="w-4 h-4"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Thumbnail Upload -->
+          <div>
+            <label class="block text-xs font-medium text-neutral-300 mb-1.5">Обложка / Thumbnail (необязательно)</label>
+            <input type="file" id="thumbnailInput" name="thumbnail_file" accept="image/jpeg,image/png" class="w-full bg-surface-subtle border border-border rounded-lg px-3 py-1.5 text-xs text-muted file:mr-3 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-xs file:font-medium file:bg-neutral-800 file:text-white hover:file:bg-neutral-700 cursor-pointer" />
+          </div>
+
+          <!-- Scheduled Publish Section -->
+          <div class="md:col-span-2 border border-border/80 rounded-lg p-3.5 bg-surface-subtle/30 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <div class="w-7 h-7 rounded bg-neutral-800 border border-border flex items-center justify-center text-neutral-300">
+                  <i data-lucide="calendar-clock" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <label for="scheduleToggle" class="text-xs font-medium text-white cursor-pointer select-none">
+                    Отложенная публикация (Запланировать премьеру)
+                  </label>
+                  <p class="text-[11px] text-muted">Видео загрузится сразу как приватное и автоматически откроется в указанную дату</p>
+                </div>
+              </div>
+              <input type="checkbox" id="scheduleToggle" class="w-4 h-4 rounded bg-surface-subtle border-border text-neutral-600 focus:ring-0 cursor-pointer" />
+            </div>
+
+            <!-- Datetime picker (Shown when toggle is checked) -->
+            <div id="scheduleInputWrapper" class="hidden pt-2 border-t border-border/50">
+              <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div class="flex-1">
+                  <label class="block text-[11px] font-medium text-neutral-300 mb-1">Дата и время публикации (по вашему местному времени)</label>
+                  <input type="datetime-local" id="publishAtInput" name="publish_at" class="w-full bg-surface-subtle border border-border rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-neutral-400" />
+                </div>
+                <div class="text-[11px] text-muted sm:max-w-xs self-end pb-1.5">
+                  <span class="text-neutral-400 font-medium">Примечание:</span> YouTube переведет видео в публичный доступ в эту минуту автоматически на всех выбранных каналах.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- COPPA Checkbox -->
+          <div class="md:col-span-2 flex items-center gap-2 pt-1">
+            <input type="checkbox" id="madeForKids" name="made_for_kids" value="true" class="rounded bg-surface-subtle border-border text-neutral-600 focus:ring-0 cursor-pointer" />
+            <label for="madeForKids" class="text-xs text-muted cursor-pointer select-none">
+              Контент создан специально для детей (COPPA)
+            </label>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="flex items-center justify-end gap-3 pt-2">
+          <button type="submit" id="submitUploadBtn" class="btn-scale inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-xs font-medium bg-white text-black hover:bg-neutral-200 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+            <i data-lucide="arrow-up-circle" class="w-4 h-4"></i>
+            <span id="submitBtnText">Загрузить на YouTube</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Multi-Channel Upload Progress Section (Hidden by default) -->
+    <section id="progressSection" class="hidden border border-border rounded-xl bg-surface p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-border/60 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div id="batchSpinner" class="w-4 h-4 text-neutral-400 animate-spin">
+            <i data-lucide="loader-2" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 id="batchTitle" class="text-xs font-semibold text-white">Выполняется мультиканальная выгрузка...</h3>
+            <p id="batchSubtitle" class="text-[11px] text-muted">Параллельная передача данных на серверы YouTube</p>
+          </div>
+        </div>
+        <span id="batchCountBadge" class="text-xs font-semibold tabular-nums text-white bg-surface-subtle px-2.5 py-1 rounded border border-border">0 каналов</span>
+      </div>
+
+      <!-- Container for per-channel progress bars -->
+      <div id="batchProgressCards" class="space-y-3.5">
+        <!-- Rendered dynamically -->
+      </div>
+    </section>
+
+    <!-- Upload History Section -->
+    <section class="border border-border rounded-xl bg-surface p-6 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2 text-white">
+          <i data-lucide="history" class="w-4 h-4 text-neutral-300"></i>
+          <h2 class="text-sm font-semibold tracking-tight">История выгрузок</h2>
+        </div>
+        <button id="refreshHistoryBtn" class="p-1.5 rounded-lg text-muted hover:text-white hover:bg-neutral-800 transition-colors">
+          <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead>
+            <tr class="border-b border-border text-muted">
+              <th class="pb-3 font-medium">Видео</th>
+              <th class="pb-3 font-medium">Канал</th>
+              <th class="pb-3 font-medium">Статус доступа</th>
+              <th class="pb-3 font-medium">Дата выгрузки</th>
+              <th class="pb-3 font-medium text-right">Действия</th>
+            </tr>
+          </thead>
+          <tbody id="historyTableBody" class="divide-y divide-border/50">
+            <tr>
+              <td colspan="5" class="py-6 text-center text-muted">Загрузок пока не производилось</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // App State
+    let currentAccounts = [];
+    let selectedAccountIds = new Set();
+    let activePollTimer = null;
+    let targetReuploadVideoId = null;
+
+    // Elements
+    const dropZone = document.getElementById('dropZone');
+    const videoFileInput = document.getElementById('videoFileInput');
+    const dropZonePrompt = document.getElementById('dropZonePrompt');
+    const selectedFileInfo = document.getElementById('selectedFileInfo');
+    const selectedFileName = document.getElementById('selectedFileName');
+    const selectedFileSize = document.getElementById('selectedFileSize');
+    const clearFileBtn = document.getElementById('clearFileBtn');
+    const accountsGrid = document.getElementById('accountsGrid');
+    const accountCountLabel = document.getElementById('accountCountLabel');
+    const channelSelectorGrid = document.getElementById('channelSelectorGrid');
+    const selectedChannelsBadge = document.getElementById('selectedChannelsBadge');
+    const selectAllChannelsBtn = document.getElementById('selectAllChannelsBtn');
+    const deselectAllChannelsBtn = document.getElementById('deselectAllChannelsBtn');
+
+    const uploadForm = document.getElementById('uploadForm');
+    const submitUploadBtn = document.getElementById('submitUploadBtn');
+    const submitBtnText = document.getElementById('submitBtnText');
+    const statusBadge = document.getElementById('statusBadge');
+    const bannerContainer = document.getElementById('bannerContainer');
+    const reuploadThumbnailInput = document.getElementById('reuploadThumbnailInput');
+
+    // Schedule Elements
+    const scheduleToggle = document.getElementById('scheduleToggle');
+    const scheduleInputWrapper = document.getElementById('scheduleInputWrapper');
+    const publishAtInput = document.getElementById('publishAtInput');
+    const privacySelect = document.getElementById('privacySelect');
+
+    function setupScheduleMinTime() {
+      const minDate = new Date(Date.now() + 10 * 60 * 1000);
+      const isoLocal = new Date(minDate.getTime() - minDate.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      publishAtInput.min = isoLocal;
+    }
+
+    scheduleToggle.addEventListener('change', () => {
+      if (scheduleToggle.checked) {
+        setupScheduleMinTime();
+        scheduleInputWrapper.classList.remove('hidden');
+        publishAtInput.required = true;
+        privacySelect.value = 'private';
+        privacySelect.disabled = true;
+      } else {
+        scheduleInputWrapper.classList.add('hidden');
+        publishAtInput.value = '';
+        publishAtInput.required = false;
+        privacySelect.disabled = false;
+      }
+      lucide.createIcons();
+    });
+
+    // Progress Elements
+    const progressSection = document.getElementById('progressSection');
+    const batchSpinner = document.getElementById('batchSpinner');
+    const batchTitle = document.getElementById('batchTitle');
+    const batchSubtitle = document.getElementById('batchSubtitle');
+    const batchCountBadge = document.getElementById('batchCountBadge');
+    const batchProgressCards = document.getElementById('batchProgressCards');
+    const historyTableBody = document.getElementById('historyTableBody');
+    const refreshHistoryBtn = document.getElementById('refreshHistoryBtn');
+
+    // Drag & Drop handlers
+    dropZone.addEventListener('click', () => videoFileInput.click());
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-neutral-400');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-neutral-400'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-neutral-400');
+      if (e.dataTransfer.files.length > 0) {
+        videoFileInput.files = e.dataTransfer.files;
+        handleFileSelected(e.dataTransfer.files[0]);
+      }
+    });
+
+    videoFileInput.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        handleFileSelected(e.target.files[0]);
+      }
+    });
+
+    clearFileBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      videoFileInput.value = '';
+      dropZonePrompt.classList.remove('hidden');
+      selectedFileInfo.classList.add('hidden');
+    });
+
+    function handleFileSelected(file) {
+      if (!file) return;
+      dropZonePrompt.classList.add('hidden');
+      selectedFileInfo.classList.remove('hidden');
+      selectedFileInfo.classList.add('flex');
+      selectedFileName.textContent = file.name;
+      selectedFileSize.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
+      
+      const titleInput = document.getElementById('videoTitle');
+      if (!titleInput.value) {
+        titleInput.value = file.name.replace(/\.[^/.]+$/, "");
+      }
+      lucide.createIcons();
+    }
+
+    // Load System Status
+    async function loadStatus() {
+      try {
+        const res = await fetch('/api/v1/status');
+        const data = await res.json();
+        if (!data.is_configured) {
+          statusBadge.classList.remove('hidden');
+          statusBadge.classList.add('inline-flex');
+          showBanner(
+            'Файл client_secret.json не найден',
+            'Для подключения аккаунтов поместите ваш client_secret.json в корень проекта или настройте путь в .env.',
+            'warning'
+          );
+        }
+      } catch (err) {
+        console.error('Status fetch error:', err);
+      }
+    }
+
+    // Load Accounts
+    async function loadAccounts() {
+      try {
+        const res = await fetch('/api/v1/accounts');
+        currentAccounts = await res.json();
+        if (selectedAccountIds.size === 0 && currentAccounts.length > 0) {
+          selectedAccountIds.add(currentAccounts[0].account_id);
+        }
+        renderAccountsTopGrid();
+        renderChannelSelector();
+      } catch (err) {
+        console.error('Accounts fetch error:', err);
+      }
+    }
+
+    function renderAccountsTopGrid() {
+      accountCountLabel.textContent = `${currentAccounts.length} каналов`;
+      if (currentAccounts.length === 0) {
+        accountsGrid.innerHTML = `
+          <div class="col-span-full border border-dashed border-border rounded-xl p-8 text-center bg-surface-subtle/30">
+            <div class="w-10 h-10 mx-auto rounded-full bg-surface-subtle border border-border flex items-center justify-center text-muted mb-3">
+              <i data-lucide="users" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-xs font-semibold text-white mb-1">Нет подключенных каналов</h3>
+            <p class="text-xs text-muted mb-4 max-w-sm mx-auto text-balance">Подключите первый канал YouTube через кнопку "Подключить канал" вверху страницы.</p>
+            <a href="/api/auth/login" class="btn-scale inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg text-xs font-medium bg-neutral-800 hover:bg-neutral-700 text-white border border-border transition-colors">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Подключить YouTube канал</span>
+            </a>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      accountsGrid.innerHTML = currentAccounts.map(acc => {
+        const avatar = acc.avatar_url ? `<img src="${acc.avatar_url}" alt="" class="w-8 h-8 rounded-full object-cover border border-border" />` : `
+          <div class="w-8 h-8 rounded-full bg-neutral-800 border border-border flex items-center justify-center text-muted">
+            <i data-lucide="video" class="w-4 h-4"></i>
+          </div>
+        `;
+        return `
+          <div class="border border-border rounded-xl bg-surface-subtle p-3.5 flex flex-col justify-between space-y-2.5">
+            <div class="flex items-start justify-between gap-2.5">
+              <div class="flex items-center gap-2.5 truncate">
+                ${avatar}
+                <div class="truncate">
+                  <h4 class="text-xs font-semibold text-white truncate">${acc.title}</h4>
+                  <p class="text-[10px] text-muted truncate">${acc.custom_url || acc.channel_id}</p>
+                </div>
+              </div>
+              <button onclick="deleteAccount('${acc.account_id}')" title="Отвязать канал" class="p-1 rounded text-muted hover:text-red-400 hover:bg-red-950/20 transition-colors shrink-0">
+                <i data-lucide="trash-2" class="w-3 h-3"></i>
+              </button>
+            </div>
+            <div class="pt-2 border-t border-border/50 flex items-center justify-between text-[10px] text-muted tabular-nums">
+              <span>Подписчиков: ${Number(acc.subscriber_count).toLocaleString()}</span>
+              <span>Роликов: ${Number(acc.video_count).toLocaleString()}</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function renderChannelSelector() {
+      selectedChannelsBadge.textContent = `Выбрано: ${selectedAccountIds.size} из ${currentAccounts.length}`;
+      submitBtnText.textContent = selectedAccountIds.size > 1 
+        ? `Загрузить на ${selectedAccountIds.size} каналов одновременно` 
+        : `Загрузить на YouTube`;
+
+      if (currentAccounts.length === 0) {
+        channelSelectorGrid.innerHTML = `
+          <div class="col-span-full p-4 text-center text-xs text-muted border border-dashed border-border rounded-lg">
+            Нет доступных каналов. Подключите канал сверху.
+          </div>
+        `;
+        return;
+      }
+
+      channelSelectorGrid.innerHTML = currentAccounts.map(acc => {
+        const isSelected = selectedAccountIds.has(acc.account_id);
+        const avatar = acc.avatar_url ? `<img src="${acc.avatar_url}" alt="" class="w-7 h-7 rounded-full object-cover border border-border shrink-0" />` : `
+          <div class="w-7 h-7 rounded-full bg-neutral-800 border border-border flex items-center justify-center text-muted shrink-0">
+            <i data-lucide="video" class="w-3.5 h-3.5"></i>
+          </div>
+        `;
+        const activeBorder = isSelected ? 'border-neutral-400 bg-surface' : 'border-border bg-surface-subtle/50 hover:border-neutral-600';
+
+        return `
+          <label class="btn-scale flex items-center justify-between p-2.5 rounded-lg border ${activeBorder} cursor-pointer transition-all select-none">
+            <div class="flex items-center gap-2.5 truncate mr-2">
+              <input type="checkbox" value="${acc.account_id}" ${isSelected ? 'checked' : ''} onchange="toggleChannelSelection('${acc.account_id}')" class="w-4 h-4 rounded bg-surface-subtle border-border text-neutral-600 focus:ring-0 cursor-pointer" />
+              ${avatar}
+              <div class="truncate text-left">
+                <div class="text-xs font-medium text-white truncate">${acc.title}</div>
+                <div class="text-[10px] text-muted truncate">${acc.custom_url || acc.channel_id}</div>
+              </div>
+            </div>
+            ${isSelected ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>' : ''}
+          </label>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    window.toggleChannelSelection = function(accId) {
+      if (selectedAccountIds.has(accId)) {
+        selectedAccountIds.delete(accId);
+      } else {
+        selectedAccountIds.add(accId);
+      }
+      renderChannelSelector();
+    };
+
+    selectAllChannelsBtn.addEventListener('click', () => {
+      currentAccounts.forEach(acc => selectedAccountIds.add(acc.account_id));
+      renderChannelSelector();
+    });
+
+    deselectAllChannelsBtn.addEventListener('click', () => {
+      selectedAccountIds.clear();
+      renderChannelSelector();
+    });
+
+    async function deleteAccount(accountId) {
+      if (!confirm('Отвязать этот YouTube канал?')) return;
+      try {
+        const res = await fetch(`/api/v1/accounts/${accountId}`, { method: 'DELETE' });
+        if (res.ok) {
+          selectedAccountIds.delete(accountId);
+          await loadAccounts();
+        } else {
+          alert('Ошибка при удалении аккаунта');
+        }
+      } catch (err) {
+        console.error('Delete error:', err);
+      }
+    }
+
+    // Load History
+    async function loadHistory() {
+      try {
+        const res = await fetch('/api/v1/history');
+        const history = await res.json();
+        renderHistory(history);
+      } catch (err) {
+        console.error('History fetch error:', err);
+      }
+    }
+
+    window.triggerThumbnailUpdate = function(videoId) {
+      targetReuploadVideoId = videoId;
+      reuploadThumbnailInput.value = '';
+      reuploadThumbnailInput.click();
+    };
+
+    reuploadThumbnailInput.addEventListener('change', async (e) => {
+      if (!e.target.files.length || !targetReuploadVideoId) return;
+      const file = e.target.files[0];
+      const formData = new FormData();
+      formData.append('thumbnail_file', file);
+
+      try {
+        showBanner('Установка обложки...', `Отправка обложки для видео ${targetReuploadVideoId}...`, 'info');
+        const res = await fetch(`/api/v1/videos/${targetReuploadVideoId}/thumbnail`, {
+          method: 'POST',
+          body: formData,
+        });
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.detail || 'Ошибка установки обложки');
+        }
+        showBanner('Обложка обновлена', `Обложка для видео ${targetReuploadVideoId} успешно отправлена в YouTube API!`, 'success');
+        await loadHistory();
+      } catch (err) {
+        showBanner('Ошибка установки обложки', err.message, 'warning');
+      } finally {
+        targetReuploadVideoId = null;
+      }
+    });
+
+    function renderHistory(items) {
+      if (!items || items.length === 0) {
+        historyTableBody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-6 text-center text-muted">Загрузок пока не производилось</td>
+          </tr>
+        `;
+        return;
+      }
+
+      historyTableBody.innerHTML = items.map(item => {
+        const dateStr = item.timestamp ? new Date(item.timestamp).toLocaleString() : '-';
+        
+        let privacyBadge = {
+          'private': '<span class="px-2 py-0.5 rounded text-[10px] font-medium bg-neutral-800 text-neutral-300 border border-neutral-700">Ограниченный</span>',
+          'unlisted': '<span class="px-2 py-0.5 rounded text-[10px] font-medium bg-blue-950/40 text-blue-300 border border-blue-800/40">По ссылке</span>',
+          'public': '<span class="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-950/40 text-emerald-300 border border-emerald-800/40">Открытый</span>',
+        }[item.privacy_status] || item.privacy_status;
+
+        if (item.publish_at) {
+          const pubDate = new Date(item.publish_at).toLocaleString();
+          privacyBadge += `<span class="ml-1.5 px-2 py-0.5 rounded text-[10px] font-medium bg-amber-950/40 text-amber-300 border border-amber-800/40">Премьера: ${pubDate}</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-surface-subtle/40 transition-colors">
+            <td class="py-3 font-medium text-white truncate max-w-xs">${item.title}</td>
+            <td class="py-3 text-muted">${item.channel_title}</td>
+            <td class="py-3 flex flex-wrap items-center gap-1">${privacyBadge}</td>
+            <td class="py-3 text-muted tabular-nums">${dateStr}</td>
+            <td class="py-3 text-right space-x-2">
+              <button onclick="triggerThumbnailUpdate('${item.video_id}')" title="Загрузить / обновить обложку" class="btn-scale inline-flex items-center gap-1 text-neutral-400 hover:text-white px-2 py-1 rounded bg-neutral-800/60 hover:bg-neutral-700 border border-border text-[11px] font-medium transition-colors">
+                <i data-lucide="image" class="w-3 h-3"></i>
+                <span>Обложка</span>
+              </button>
+              <a href="${item.url}" target="_blank" class="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 font-medium text-[11px]">
+                <span>Смотреть</span>
+                <i data-lucide="external-link" class="w-3 h-3"></i>
+              </a>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    refreshHistoryBtn.addEventListener('click', () => loadHistory());
+
+    // Submit Upload
+    uploadForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      if (!videoFileInput.files.length) {
+        alert('Пожалуйста, выберите видеофайл для выгрузки');
+        return;
+      }
+
+      if (selectedAccountIds.size === 0) {
+        alert('Пожалуйста, выберите хотя бы один целевой YouTube канал');
+        return;
+      }
+
+      if (scheduleToggle.checked) {
+        if (!publishAtInput.value) {
+          alert('Пожалуйста, укажите дату и время для отложенной публикации');
+          return;
+        }
+        const selectedTime = new Date(publishAtInput.value).getTime();
+        if (selectedTime <= Date.now()) {
+          alert('Время отложенной публикации должно быть в будущем!');
+          return;
+        }
+      }
+
+      privacySelect.disabled = false;
+      const formData = new FormData(uploadForm);
+      if (scheduleToggle.checked) {
+        privacySelect.disabled = true;
+      } else {
+        formData.delete('publish_at');
+      }
+
+      // Pass comma-separated account IDs
+      formData.append('account_ids', Array.from(selectedAccountIds).join(','));
+
+      submitUploadBtn.disabled = true;
+      submitUploadBtn.innerHTML = `
+        <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+        <span>Загрузка...</span>
+      `;
+      lucide.createIcons();
+
+      try {
+        const res = await fetch('/api/v1/upload', {
+          method: 'POST',
+          body: formData,
+        });
+
+        if (!res.ok) {
+          const errData = await res.json();
+          throw new Error(errData.detail || 'Не удалось запустить выгрузку');
+        }
+
+        const data = await res.json();
+        startBatchPolling(data.batch_id, data.tasks);
+      } catch (err) {
+        alert('Ошибка при начале выгрузки: ' + err.message);
+        submitUploadBtn.disabled = false;
+        renderChannelSelector();
+      }
+    });
+
+    function startBatchPolling(batchId, initialTasks) {
+      progressSection.classList.remove('hidden');
+      batchTitle.textContent = initialTasks.length > 1 
+        ? `Параллельная выгрузка на ${initialTasks.length} каналов...`
+        : `Выгрузка на канал ${initialTasks[0].channel_title}...`;
+      batchSubtitle.textContent = 'Передача блоков данных на серверы YouTube';
+      batchSpinner.classList.remove('hidden');
+      batchCountBadge.textContent = `${initialTasks.length} каналов`;
+
+      // Render initial progress cards
+      renderBatchCards(initialTasks.map(t => ({
+        ...t,
+        progress: 0,
+        status: 'uploading',
+        status_message: 'В очереди...',
+        bytes_sent: 0,
+        total_bytes: 0,
+      })));
+
+      if (activePollTimer) clearInterval(activePollTimer);
+
+      activePollTimer = setInterval(async () => {
+        try {
+          const res = await fetch(`/api/v1/batch/${batchId}/status`);
+          if (!res.ok) return;
+          const batch = await res.json();
+
+          renderBatchCards(batch.tasks);
+
+          if (batch.all_completed) {
+            clearInterval(activePollTimer);
+            batchSpinner.classList.add('hidden');
+            batchTitle.textContent = batch.all_success 
+              ? 'Выгрузка успешно завершена на всех каналах!' 
+              : 'Выгрузка завершена с некоторыми предупреждениями';
+            batchSubtitle.textContent = 'Все задачи завершили обработку';
+            submitUploadBtn.disabled = false;
+            renderChannelSelector();
+            loadHistory();
+          }
+        } catch (err) {
+          console.error('Batch polling error:', err);
+        }
+      }, 1000);
+    }
+
+    function renderBatchCards(tasks) {
+      batchProgressCards.innerHTML = tasks.map(task => {
+        const pct = task.progress || 0;
+        const sentMB = ((task.bytes_sent || 0) / (1024 * 1024)).toFixed(1);
+        const totalMB = ((task.total_bytes || 0) / (1024 * 1024)).toFixed(1);
+        const isComplete = task.status === 'completed';
+        const isFailed = task.status === 'failed';
+        const isProcessingThumb = task.status === 'processing_thumbnail';
+
+        let badge = `<span class="text-neutral-400 tabular-nums font-semibold">${pct}%</span>`;
+        if (isComplete) {
+          badge = `<span class="px-2 py-0.5 rounded text-[10px] font-medium bg-emerald-950/40 text-emerald-300 border border-emerald-800/40">Опубликовано</span>`;
+        } else if (isFailed) {
+          badge = `<span class="px-2 py-0.5 rounded text-[10px] font-medium bg-red-950/40 text-red-300 border border-red-800/40">Ошибка</span>`;
+        } else if (isProcessingThumb) {
+          badge = `<span class="px-2 py-0.5 rounded text-[10px] font-medium bg-blue-950/40 text-blue-300 border border-blue-800/40 animate-pulse">Обработка превью</span>`;
+        }
+
+        const avatar = task.avatar_url ? `<img src="${task.avatar_url}" alt="" class="w-6 h-6 rounded-full object-cover border border-border" />` : `
+          <div class="w-6 h-6 rounded-full bg-neutral-800 border border-border flex items-center justify-center text-muted">
+            <i data-lucide="video" class="w-3 h-3"></i>
+          </div>
+        `;
+
+        const linkBtn = task.url ? `
+          <a href="${task.url}" target="_blank" class="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 font-medium text-[11px] ml-2">
+            <span>Открыть</span>
+            <i data-lucide="external-link" class="w-3 h-3"></i>
+          </a>
+        ` : '';
+
+        return `
+          <div class="border border-border/80 rounded-lg p-3 bg-surface-subtle/50 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <div class="flex items-center gap-2 truncate">
+                ${avatar}
+                <span class="font-medium text-white truncate">${task.channel_title}</span>
+                ${linkBtn}
+              </div>
+              <div class="shrink-0">${badge}</div>
+            </div>
+
+            <!-- Bar -->
+            <div class="w-full bg-neutral-800 rounded-full h-1.5 overflow-hidden">
+              <div class="h-1.5 rounded-full transition-all duration-200 ${isFailed ? 'bg-red-500' : 'bg-white'}" style="width: ${pct}%"></div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-muted">
+              <span class="truncate">${task.status_message || (isComplete ? 'Завершено' : 'Загрузка...')}</span>
+              <span class="tabular-nums shrink-0 ml-2">${sentMB} / ${totalMB} MB</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function showBanner(title, message, type = 'info') {
+      const isWarn = type === 'warning';
+      const borderClass = isWarn ? 'border-amber-800/40 bg-amber-950/20 text-amber-200' : 'border-emerald-800/40 bg-emerald-950/20 text-emerald-200';
+      const icon = isWarn ? 'alert-triangle' : 'check-circle';
+
+      bannerContainer.innerHTML = `
+        <div class="border rounded-xl p-4 flex items-start gap-3 ${borderClass}">
+          <i data-lucide="${icon}" class="w-5 h-5 shrink-0 mt-0.5"></i>
+          <div>
+            <h4 class="text-xs font-semibold">${title}</h4>
+            <p class="text-xs opacity-90 mt-0.5 text-balance">${message}</p>
+          </div>
+        </div>
+      `;
+      bannerContainer.classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // Check URL parameters for OAuth redirect status
+    window.addEventListener('DOMContentLoaded', () => {
+      const urlParams = new URLSearchParams(window.location.search);
+      const authSuccess = urlParams.get('auth_success');
+      const authError = urlParams.get('auth_error');
+
+      if (authSuccess) {
+        showBanner('Канал успешно подключен', `Канал "${authSuccess}" теперь доступен для выгрузки.`, 'success');
+        window.history.replaceState({}, document.title, window.location.pathname);
+      } else if (authError) {
+        showBanner('Ошибка авторизации', authError, 'warning');
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+
+      loadStatus();
+      loadAccounts();
+      loadHistory();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
