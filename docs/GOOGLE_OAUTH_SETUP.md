@@ -1,59 +1,63 @@
-# Настройка Google Cloud & YouTube Data API v3 (OAuth 2.0)
+<p align="right">
+  <strong>🇬🇧 English</strong> | <a href="GOOGLE_OAUTH_SETUP.ru.md">🇷🇺 Русский</a>
+</p>
 
-Этот гайд объясняет, как создать своё приложение в Google Cloud Console, получить файл `client_secret.json` и подключить YouTube-каналы к `youtube-uploader` и дашборду **AutoShorts**.
+# Google Cloud & YouTube Data API v3 Setup Guide (OAuth 2.0)
 
-> **Важно:** `client_secret.json` и папка `youtube-uploader/storage/` (где хранятся OAuth-токены подключённых каналов) **никогда** не должны попадать в Git. Они уже добавлены в `.gitignore`.
+This guide explains how to create your own Google Cloud app, download `client_secret.json`, and connect YouTube channels to `youtube-uploader` and the **AutoShorts** dashboard.
 
----
-
-## Шаг 1. Создай проект в Google Cloud Console
-
-1. Открой [Google Cloud Console](https://console.cloud.google.com/).
-2. В верхней панели нажми на селектор проектов → **New Project** (Новый проект).
-3. Введи название (например, `AutoShorts-Uploader`) и нажми **Create**.
-4. Выбери созданный проект в верхней панели.
+> **Important:** Never commit `client_secret.json` or `youtube-uploader/storage/` (where OAuth tokens are saved) to Git. Both are already excluded in `.gitignore`.
 
 ---
 
-## Шаг 2. Включи YouTube Data API v3
+## Step 1. Create a Project in Google Cloud Console
 
-1. В левом меню перейди в **APIs & Services → Library** (Библиотека).
-2. Найди в поиске **YouTube Data API v3**.
-3. Открой карточку API и нажми **Enable** (Включить).
-
----
-
-## Шаг 3. Настрой OAuth Consent Screen (Экран согласия)
-
-1. Перейди в **APIs & Services → OAuth consent screen** (или **Google Auth Platform → Overview / Branding**).
-2. Выбери тип аудитории **External** (Внешнее) и нажми **Create / Get Started**.
-3. Заполни обязательные поля:
-   - **App name:** `AutoShorts` (или любое удобное имя).
-   - **User support email:** твой Google email.
-   - **Developer contact information:** твой Google email.
-4. Перейди в раздел **Data Access / Scopes** → нажми **Add or Remove Scopes** и добавь два разрешения:
-   - `https://www.googleapis.com/auth/youtube.upload` — загрузка видео на YouTube;
-   - `https://www.googleapis.com/auth/youtube.readonly` — чтение информации о канале (название, аватар, хэндл).
-5. Перейди в раздел **Audience / Test users** → нажми **Add Users** и добавь **все Google-аккаунты (email)**, на которых находятся твои YouTube-каналы.
-   - Пока приложение находится в статусе **Testing**, авторизоваться смогут только email-адреса из списка **Test users**.
-   - *(Опционально)* В режиме `Testing` refresh-токены Google могут истекать через 7 дней; если понадобится бессрочная работа без повторного входа — нажми **Publish App** (для личного использования верификация Google не обязательна, достаточно пройти предупреждение «Приложение не проверено» при входе).
+1. Open [Google Cloud Console](https://console.cloud.google.com/).
+2. Click the project selector in the top bar → **New Project**.
+3. Enter a project name (e.g. `AutoShorts-Uploader`) and click **Create**.
+4. Select your newly created project from the top bar.
 
 ---
 
-## Шаг 4. Создай OAuth 2.0 Client ID и скачай `client_secret.json`
+## Step 2. Enable YouTube Data API v3
 
-1. Перейди в **APIs & Services → Credentials** (или **Google Auth Platform → Clients**).
-2. Нажми **+ Create Credentials → OAuth client ID**.
-3. Выбери **Application type:** **Web application** (Веб-приложение).
-4. Введи имя, например `AutoShorts Local`.
-5. В блоке **Authorized redirect URIs** добавь оба локальных адреса:
+1. In the left menu, go to **APIs & Services → Library**.
+2. Search for **YouTube Data API v3**.
+3. Open it and click **Enable**.
+
+---
+
+## Step 3. Configure the OAuth Consent Screen
+
+1. Go to **APIs & Services → OAuth consent screen** (or **Google Auth Platform → Overview / Branding**).
+2. Choose **External** as the user type and click **Create / Get Started**.
+3. Fill in the required fields:
+   - **App name:** `AutoShorts` (or any name you prefer).
+   - **User support email:** your Google email.
+   - **Developer contact information:** your Google email.
+4. Go to **Data Access / Scopes** → click **Add or Remove Scopes** and add these two scopes:
+   - `https://www.googleapis.com/auth/youtube.upload` — upload videos to YouTube;
+   - `https://www.googleapis.com/auth/youtube.readonly` — read channel metadata (title, avatar, handle).
+5. Go to **Audience / Test users** → click **Add Users** and add **every Google account email** that owns the YouTube channels you want to connect.
+   - While the app is in **Testing** mode, only emails listed in **Test users** can sign in.
+   - *(Optional)* In `Testing` mode, Google refresh tokens may expire after 7 days. For long-lived tokens without re-authenticating, click **Publish App** (for personal use, Google verification is not required — you can proceed past the "unverified app" warning during login).
+
+---
+
+## Step 4. Create an OAuth 2.0 Client ID & Download `client_secret.json`
+
+1. Go to **APIs & Services → Credentials** (or **Google Auth Platform → Clients**).
+2. Click **+ Create Credentials → OAuth client ID**.
+3. Select **Application type:** **Web application**.
+4. Give it a name, e.g. `AutoShorts Local`.
+5. Under **Authorized redirect URIs**, add both local callback URLs:
    ```text
    http://localhost:8000/api/auth/callback
    http://127.0.0.1:8000/api/auth/callback
    ```
-6. Нажми **Create**.
-7. В появившемся окне нажми **Download JSON** — скачается файл вида `client_secret_....json`.
-8. Переименуй его в **`client_secret.json`** и положи в папку `youtube-uploader/`:
+6. Click **Create**.
+7. Click **Download JSON** to download a file named `client_secret_....json`.
+8. Rename it to **`client_secret.json`** and place it inside `youtube-uploader/`:
    ```text
    AutoShorts/
    └── youtube-uploader/
@@ -62,25 +66,25 @@
 
 ---
 
-## Шаг 5. Подключи YouTube-канал
+## Step 5. Connect Your YouTube Channel
 
-1. Запусти проект командой:
+1. Launch the studio:
    ```bash
    ./scripts/start_all.sh
    ```
-2. Открой в браузере YouTube Uploader: [http://localhost:8000](http://localhost:8000) (или дашборд AutoShorts на [http://localhost:5173](http://localhost:5173)).
-3. Нажми **Подключить YouTube-аккаунт / Add Account**.
-4. Войди в нужный Google-аккаунт (из списка **Test users**) и выбери нужный YouTube-канал.
-   - Если Google покажет экран *«Google hasn't verified this app»* («Приложение не проверено Google»), нажми **Advanced → Go to AutoShorts (unsafe)** → **Continue**.
-5. После редиректа обратно на `localhost:8000` канал появится в списке, а его токен сохранится локально в `youtube-uploader/storage/accounts/`.
+2. Open YouTube Uploader in your browser: [http://localhost:8000](http://localhost:8000) (or the AutoShorts dashboard at [http://localhost:5173](http://localhost:5173)).
+3. Click **Add Account / Connect YouTube Account**.
+4. Sign in with a Google account from your **Test users** list and select the desired YouTube channel.
+   - If Google displays *"Google hasn't verified this app"*, click **Advanced → Go to AutoShorts (unsafe)** → **Continue**.
+5. After redirecting back to `localhost:8000`, the channel will appear in the list and its token will be stored locally in `youtube-uploader/storage/accounts/`.
 
 ---
 
-## Частые ошибки
+## Troubleshooting
 
-| Ошибка | Причина и решение |
+| Error | Cause & Fix |
 | --- | --- |
-| `Error 400: redirect_uri_mismatch` | В **Authorized redirect URIs** не добавлен точный URL (`http://localhost:8000/api/auth/callback` или `http://127.0.0.1:8000/api/auth/callback`). Проверь `localhost` vs `127.0.0.1` и порт `8000`. |
-| `Error 403: access_denied` | Email аккаунта не добавлен в **Test users** на шаге 3. |
-| `Файл client_secret.json не найден` | Файл лежит не в `youtube-uploader/client_secret.json` или имеет другое имя. |
-| `quotaExceeded` | Исчерпана дневная квота YouTube Data API v3 (по умолчанию 10 000 единиц/сутки, одна загрузка видео ≈ 1 600 единиц, т.е. ~6 видео в день на проект). |
+| `Error 400: redirect_uri_mismatch` | The exact callback URL (`http://localhost:8000/api/auth/callback` or `http://127.0.0.1:8000/api/auth/callback`) is missing from **Authorized redirect URIs**. Check `localhost` vs `127.0.0.1` and port `8000`. |
+| `Error 403: access_denied` | Your Google email was not added to **Test users** in Step 3. |
+| `Client secret file not found` | Make sure the file is located at `youtube-uploader/client_secret.json` with that exact filename. |
+| `quotaExceeded` | Daily YouTube Data API v3 quota reached (default is 10,000 units/day; one video upload uses ~1,600 units, i.e. ~6 uploads/day per Google Cloud project). |
